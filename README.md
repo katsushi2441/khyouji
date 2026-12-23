@@ -8,7 +8,7 @@
 表示の案は、入れた原材料・配合と、条文・消費者庁の資料で確かめた決まりから組み立てた**案**です。法令に適合することを保証するものではありません。最終判断は表示内容に責任を有する事業者が行います。
 
 - MIT License / 株式会社エクスブリッジ
-- 導入版（kappstore）: （出品のあとに書きます）
+- 導入版（kappstore）: https://kappstore.exbridge.jp/app.php?id=f7e259529a3df083
 - デモ: https://proto.exbridge.jp/khyouji/ （架空の食品製造会社。訪問した人ごとに別のデータベースで、2日で消えます）
 - 置き方: [docs/01_setup.md](docs/01_setup.md)
 - AI（Claude などから読む MCP）: [docs/02_ai_mcp.md](docs/02_ai_mcp.md)
