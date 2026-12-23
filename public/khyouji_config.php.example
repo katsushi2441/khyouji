@@ -1,0 +1,11 @@
+<?php
+/** Kurage 食品表示台帳 の設定。このファイルを khyouji_config.php という名前で、khyouji.php と同じ場所に置く。 */
+define('KHY_ORG_NAME', '株式会社サンプル食品');          // 画面と印刷に出す会社の名前（表示の案を作る会社）
+define('KHY_ORG_ADDR', '');                              // 製造者の住所の初めの値（商品ごとに変えられる）
+define('KHY_ORG_TEL', '');                               // 印刷に出す電話番号
+define('KHY_PASS', 'ここを長い合言葉に変える');           // 入る合言葉（空のままでは入れない）
+
+// AI（MCP）の窓口。空なら窓口は閉じている（docs/02_ai_mcp.md）
+define('KHY_API_TOKEN', '');
+// データの置き場所（公開フォルダの外に置けるなら、そのほうがよい）
+// define('KHY_DATA_DIR', '/home/xxx/khyouji_data');

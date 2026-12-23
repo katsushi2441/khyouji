@@ -1,0 +1,6 @@
+outputs/
+*.sqlite
+khyouji_data/
+public/khyouji_config.php
+__pycache__/
+.env
