@@ -103,6 +103,8 @@ ok('製造者は設定の会社', $row($L, '製造者'), '試験食品株式会�
 $p2 = $P(array('tenka_mode' => 'slash', 'allergen_mode' => 'ikkatsu'), array($flour => 100, $sugar => 50, $whey => 2, $lec => 1));
 $L2 = khy_label(khy_get('products', $p2));
 ok('／の書き方で一括表示は最後に1つ', $row($L2, '原材料名'), '小麦粉（国内製造）、砂糖／カゼインNa、乳化剤、（一部に小麦・乳成分・大豆を含む）');
+$p2b = $P(array('tenka_mode' => 'slash', 'allergen_mode' => 'ikkatsu'), array($flour => 100, $sugar => 50));
+ok('／の書き方で添加物が無ければ「／」を付けず原材料の後に一括表示', $row(khy_label(khy_get('products', $p2b)), '原材料名'), '小麦粉（国内製造）、砂糖、（一部に小麦を含む）');
 $p3 = $P(array(), array($flour => 100, $sugar => 50, $whey => 2));
 ok('添加物の乳は「乳由来」', $row(khy_label(khy_get('products', $p3)), '添加物'), 'カゼインNa（乳由来）');
 $p4 = $P(array('unit_g' => '20', 'unit_label' => '1枚', 'contam' => json_encode(array('rakkasei', 'komugi'))), array($flour => 100, $sugar => 30));
@@ -142,6 +144,8 @@ ok('ピーナッツは落花生', khy_ing_allergens($pb), array('rakkasei', 'dai
 ok('食塩相当量からナトリウム mg', $pb['na_mg'], khy_fmt(0.8 * 1000 / 2.54, 1));
 ok('和暦の日付', $pb['spec_on'], '2026-04-01');
 ok('読めない言葉の行は確かめた印を付けない', (int)khy_one("SELECT allergen_ok FROM ingredients WHERE name = '謎の粉'")['allergen_ok'], 0);
+$r3 = khy_import_ings("名前,アレルゲン\n空欄の粉,\nなしの粉,なし\n");
+ok('アレルゲンの欄が空の行は印を付けず知らせる・「なし」は印を付ける', array((int)khy_one("SELECT allergen_ok FROM ingredients WHERE name = '空欄の粉'")['allergen_ok'], (int)khy_one("SELECT allergen_ok FROM ingredients WHERE name = 'なしの粉'")['allergen_ok'], count($r3['notes'])), array(0, 1, 1));
 $r2 = khy_import_ings(mb_convert_encoding("名前,アレルゲン\n全粒粉,小麦\n", 'SJIS-win', 'UTF-8'));
 ok('Shift_JIS・同じ名前は上書き（仕入先が違えば別）', array($r2['added'], $r2['updated']), array(1, 0));
 

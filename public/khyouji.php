@@ -277,7 +277,7 @@ function khy_label(array $p): array
     $slash = $p['tenka_mode'] === 'slash';
     if ($ikkatsu) {
         $names = fn(array $ks) => implode('・', array_map(fn($k) => khy_fukumu_name($k), $ks));
-        if ($slash) { if ($all) $tenka .= ($tenka !== '' ? '、' : '') . '（一部に' . $names($sortk($all)) . 'を含む）'; if ($tenka === '' && $all) $genzai .= '、（一部に' . $names($sortk($all)) . 'を含む）'; }
+        if ($slash) { if ($all) { $fk = '（一部に' . $names($sortk($all)) . 'を含む）'; if ($tenka !== '') $tenka .= '、' . $fk; else $genzai .= '、' . $fk; } }
         else { if ($genA) $genzai .= '、（一部に' . $names($sortk($genA)) . 'を含む）'; if ($tenA) $tenka .= '、（一部に' . $names($sortk($tenA)) . 'を含む）'; }
     }
     $c = khy_get('clients', (int)$p['client_id']) ?: array('label_name' => '', 'label_addr' => '', 'small' => 0, 'name' => '');
@@ -505,7 +505,7 @@ function khy_read_algs(string $name): array { return array_values(array_intersec
 
 /* ================= 入口 ================= */
 if (PHP_SAPI !== 'cli' || getenv('KHY_WEB_TEST')) {
-    session_name('khyouji_' . substr(hash('sha256', __DIR__), 0, 12)); session_start();
+    session_name('khyouji_' . substr(hash('sha256', __DIR__), 0, 12)); session_set_cookie_params(array('path' => rtrim(str_replace('\\', '/', dirname(khy_self())), '/') . '/', 'secure' => khy_https(), 'httponly' => true, 'samesite' => 'Lax')); session_start();
     $p = (string)($_GET['p'] ?? '');
     if (($_GET['api'] ?? '') === 'mcp') { khy_api_mcp(); exit; }
     if ($p === 'login' || !khy_in()) { khy_page_login(); exit; }
@@ -754,8 +754,8 @@ function khy_parse_algs(string $s): array
     return array(array_values(array_unique($keys)), $bad);
 }
 /**
- * 原材料の CSV を取り込む。見出しで列を合わせる：名前・種類（原材料／添加物）・中身・アレルゲン（「小麦・卵」。空か「なし」は含まない）・熱量・たんぱく質・脂質・炭水化物・ナトリウム（mg）か食塩相当量（g）・原産地・仕入先・規格書の日付・出どころ。
- * 同じ名前（と仕入先）があれば上書き。アレルゲンの列がある行は「確かめた」の印を付ける。
+ * 原材料の CSV を取り込む。見出しで列を合わせる：名前・種類（原材料／添加物）・中身・アレルゲン（「小麦・卵」。含まないなら「なし」。空の欄は確かめていないとして扱う）・熱量・たんぱく質・脂質・炭水化物・ナトリウム（mg）か食塩相当量（g）・原産地・仕入先・規格書の日付・出どころ。
+ * 同じ名前（と仕入先）があれば上書き。アレルゲンの欄が読めた行（「なし」を含む）だけ「確かめた」の印を付ける。空の欄は印を付けず知らせる。
  */
 function khy_import_ings(string $text, bool $dry = false): array
 {
@@ -775,7 +775,8 @@ function khy_import_ings(string $text, bool $dry = false): array
         if ($v['na_mg'] === '' && $g('salt') !== '' && ($s = khy_num($g('salt'))) !== null) $v['na_mg'] = khy_fmt($s * 1000 / KHY_SALT_FACTOR, 1);
         if ($g('origin') !== '') { $v['origin'] = mb_substr($g('origin'), 0, 120); $v['origin_kind'] = preg_match('/製造/u', $g('origin')) ? 'seizo' : 'sansan'; }
         if ($g('spec_on') !== '') { $d = khy_date($g('spec_on')); if ($d === '') $notes[] = $line . '行目：規格書の日付が読めません'; else $v['spec_on'] = $d; }
-        if (isset($ix['alg'])) { [$ks, $bad] = khy_parse_algs($g('alg')); if ($bad) $notes[] = $line . '行目：アレルゲンとして読めない言葉「' . implode('・', $bad) . '」（その行は「確かめた」の印を付けません）'; $v['allergens'] = json_encode($ks); $v['allergen_ok'] = $bad ? 0 : 1; }
+        if (isset($ix['alg']) && trim($g('alg')) === '') $notes[] = $line . '行目：アレルゲンの欄が空（含まないなら「なし」と書いてください。その行は「確かめた」の印を付けません）';
+        elseif (isset($ix['alg'])) { [$ks, $bad] = khy_parse_algs($g('alg')); if ($bad) $notes[] = $line . '行目：アレルゲンとして読めない言葉「' . implode('・', $bad) . '」（その行は「確かめた」の印を付けません）'; $v['allergens'] = json_encode($ks); $v['allergen_ok'] = $bad ? 0 : 1; }
         $old = khy_one("SELECT id FROM ingredients WHERE name = ? AND supplier = ? AND status = ''", array($v['name'], $v['supplier']));
         if (!$dry) { if ($old) { khy_update('ingredients', (int)$old['id'], $v); $up++; } else { khy_insert('ingredients', $v + array('allergens' => '[]')); $n++; } } else { $old ? $up++ : $n++; }
     }
@@ -794,7 +795,7 @@ function khy_page_ing_csv(): void
     khy_head('原材料の CSV を取り込む｜' . KHY_NAME); khy_top('ingredients');
     echo '<div class="card"><h1>原材料の CSV を取り込む</h1>' . khy_msgs($msg, $err);
     if ($res && !empty($res['notes'])) echo '<div class="note">' . implode('<br>', array_map('h', array_slice($res['notes'], 0, 40))) . '</div>';
-    echo '<p>Excel などで持っている原材料の一覧を、CSV で取り込みます。列は1行目の見出しの名前で合わせます：<b>名前</b>・種類（原材料／添加物）・中身（複合原材料）・<b>アレルゲン</b>（「小麦・卵・乳成分」。含まないものは「なし」）・熱量・たんぱく質・脂質・炭水化物（100g 当たり）・ナトリウム（mg）か食塩相当量（g）・原産地・仕入先・規格書の日付・出どころ。同じ名前と仕入先の原材料は上書きします。アレルゲンの列が読めた行は「規格書で確かめた」の印を付けます。Shift_JIS でも UTF-8 でも読めます。</p>'
+    echo '<p>Excel などで持っている原材料の一覧を、CSV で取り込みます。列は1行目の見出しの名前で合わせます：<b>名前</b>・種類（原材料／添加物）・中身（複合原材料）・<b>アレルゲン</b>（「小麦・卵・乳成分」。含まないものは「なし」）・熱量・たんぱく質・脂質・炭水化物（100g 当たり）・ナトリウム（mg）か食塩相当量（g）・原産地・仕入先・規格書の日付・出どころ。同じ名前と仕入先の原材料は上書きします。アレルゲンの欄が読めた行は「規格書で確かめた」の印を付けます（空の欄は印を付けず、知らせます）。Shift_JIS でも UTF-8 でも読めます。</p>'
        . '<form method="post" enctype="multipart/form-data">' . khy_csrf() . '<div class="grid2"><div><label class="f">CSV ファイル</label><input type="file" name="csv" accept=".csv,.txt,text/csv"></div><div><label class="f">または貼る</label><textarea name="csv_text" placeholder="名前,アレルゲン,熱量,たんぱく質,脂質,炭水化物,ナトリウム&#10;薄力粉,小麦,349,8.3,1.5,75.8,0">' . h($res && isset($res['error']) ? $text : '') . '</textarea></div></div>'
        . '<p style="margin-top:10px"><button class="btn">取り込む</button></p></form>'
        . '<details class="box"><summary>見本の CSV</summary><pre style="white-space:pre-wrap;font-size:13px">名前,種類,アレルゲン,熱量,たんぱく質,脂質,炭水化物,ナトリウム,原産地,仕入先,規格書の日付' . "\n" . '薄力粉,原材料,小麦,349,8.3,1.5,75.8,0,国内製造,〇〇製粉,2026-04-01' . "\n" . '乳化剤,添加物,大豆,,,,,,,〇〇化学,2026-03-15</pre><p class="mut">栄養成分の値は見本です。実際の値は規格書などで確かめてください。</p></details></div>';
